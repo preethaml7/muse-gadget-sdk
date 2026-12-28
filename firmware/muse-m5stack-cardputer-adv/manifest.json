@@ -1,0 +1,38 @@
+{
+  "name": "M5Stack Cardputer ADV",
+  "version": "1.0.10+g761f983d.dirty",
+  "new_install_prompt_erase": true,
+  "new_install_improv_wait_time": 0,
+  "min_flash_bytes": 8265728,
+  "builds": [
+    {
+      "chipFamily": "ESP32-S3",
+      "parts": [
+        {
+          "path": "15994ce600efa7c5-bootloader.bin",
+          "offset": 0,
+          "bytes": 21360,
+          "flash_md5": "8d0a2793714963366f5d3ead4b6c6ec6"
+        },
+        {
+          "path": "67b8fece16bf24b7-partition-table.bin",
+          "offset": 65536,
+          "bytes": 3072,
+          "flash_md5": "914f5b74d40590926635a35b67f2b902"
+        },
+        {
+          "path": "7d2c7ac4888bfd75-ota_data_initial.bin",
+          "offset": 118784,
+          "bytes": 8192,
+          "flash_md5": "84d04c9d6cc8ef35bf825d51a5277699"
+        },
+        {
+          "path": "239701ed3164d94f-muse-gadget.bin",
+          "offset": 131072,
+          "bytes": 2494464,
+          "flash_md5": "126917cd0c518fcbd5a913b8f161ccd4"
+        }
+      ]
+    }
+  ]
+}
