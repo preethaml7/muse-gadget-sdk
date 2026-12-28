@@ -16,6 +16,17 @@ limitations under the License.
 
 # Muse Gadgets
 
+## Install Muse on a Cardputer ADV
+
+**[Download ready-to-flash firmware 1.0.10](https://github.com/preethaml7/muse-gadget-sdk/releases/download/cardputer-adv-v1.0.10/muse-cardputer-adv-1.0.10.zip)** for the M5Stack Cardputer ADV. The ZIP includes the firmware, USB provisioning scripts, and an `INSTALL.md` with the exact commands. No source build is required.
+
+1. Extract the ZIP and open `INSTALL.md`. Connect the Cardputer ADV with a USB data cable and follow the USB flashing steps.
+2. Create your own [Muse Gadget SDK token](https://gadgets.muse.ai/settings/sdk-tokens) and save it on the board using the ZIP's provisioning script.
+3. In the Muse app, enable **Allow community devices** under device developer settings. Choose **Add Device**, follow the Wi-Fi setup prompts, and confirm with **Enter** on the Cardputer.
+4. Hold **Space** or **GO** to speak and release to send. The Cardputer displays and reads the reply over Wi-Fi. To enable optional Cartesia speech, follow the instructions in `INSTALL.md` using your own API key.
+
+[Release notes and checksums](https://github.com/preethaml7/muse-gadget-sdk/releases/tag/cardputer-adv-v1.0.10) · [Cardputer ADV source build guide](esp32/docs/cardputer-adv.md)
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/images/muse-gadgets-dark.png">
