@@ -42,6 +42,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
+#include "cardputer_adv_tilt.h"
 #include "muse_adapter_draw.h"
 #include "muse_audio.h"
 #include "muse_board.h"
@@ -79,6 +80,14 @@ static i2c_master_dev_handle_t s_keyboard;
 static esp_lcd_panel_handle_t s_panel;
 static muse_gpio_button_t s_talk;
 static bool s_space, s_talk_down, s_talk_by_space;   /* Space held; a talk turn held, and Space's (else GO's) */
+
+bool cardputer_adv_tilt(int *x, int *y)
+{
+    /* This speech profile reserves internal RAM for the Wi-Fi session. */
+    *x = 0;
+    *y = 0;
+    return false;
+}
 
 static esp_err_t key_write(uint8_t reg, uint8_t value)
 {
@@ -136,7 +145,8 @@ static esp_err_t init(void)
     };
     ESP_RETURN_ON_ERROR(i2c_new_master_bus(&i2c_cfg, &s_i2c), TAG, "i2c");
     ESP_RETURN_ON_ERROR(muse_gpio_button_init(&s_talk, TALK_GPIO), TAG, "talk button");
-    return keyboard_init();
+    ESP_RETURN_ON_ERROR(keyboard_init(), TAG, "keyboard");
+    return ESP_OK;
 }
 
 static lv_display_t *display_start(lv_indev_t **touch)

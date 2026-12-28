@@ -34,6 +34,12 @@
 #include "freertos/task.h"
 #include "sdkconfig.h"
 #include "soc/soc_caps.h"
+#if CONFIG_MUSE_BOARD_M5STACK_CARDPUTER_ADV
+#include "boards/cardputer_adv_tilt.h"
+#if !CONFIG_MUSE_VOICE_SESSION
+#include "cardputer_cloud_tts.h"
+#endif
+#endif
 
 #include "esp_wifi.h"
 #include "identity.h"
@@ -130,6 +136,18 @@ bool sdk_token_console_command(const char *line) {
     if (pair_confirm_console_command(line)) return true;   // test rigs (dev builds only)
 #endif
     if (proxy_command(line)) return true;
+#if CONFIG_MUSE_BOARD_M5STACK_CARDPUTER_ADV && !CONFIG_MUSE_VOICE_SESSION
+    if (cardputer_cloud_tts_console(line)) return true;
+#endif
+#if CONFIG_MUSE_BOARD_M5STACK_CARDPUTER_ADV
+    if (!strcmp(line, "jolly_tilt")) {
+        int x, y;
+        bool ready = cardputer_adv_tilt(&x, &y);
+        printf("@jolly_tilt %s %d %d\n", ready ? "ready" : "unavailable", x, y);
+        fflush(stdout);
+        return true;
+    }
+#endif
     if (!strcmp(line, "version")) {
         // The web flasher reads the version back before it says Done.
         printf("@version %s\n", esp_app_get_description()->version);

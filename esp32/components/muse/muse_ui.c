@@ -762,6 +762,12 @@ static bool s_ready;
 /* The avatar face (muse_ui_face_bg_set): the picture under the home's
  * chrome in Pixel Muse's place. s_face_bg_buf is what LVGL draws (LVGL task
  * only); the next one waits in s_face_bg_next until the frame tick takes it. */
+#if CONFIG_MUSE_BOARD_M5STACK_CARDPUTER_ADV
+#include "boards/cardputer_adv_tilt.h"
+#include "cardputer_portrait.h"
+static lv_obj_t *s_cardputer_accent;
+static lv_obj_t *s_jolly_portrait, *s_jolly_eyes, *s_jolly_smile;
+#endif
 static lv_obj_t *s_face_bg;
 /* PSRAM where the build allows it (the face holds no internal RAM, mg_face.c). */
 #if defined(CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY) && CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY && __has_include("esp_attr.h")
@@ -791,7 +797,11 @@ static void face_bg_visibility(void)
     }
     bool up = face_bg_up();
     lv_obj_set_flag(s_face_bg, LV_OBJ_FLAG_HIDDEN, !up);
-    lv_obj_set_flag(s_canvas, LV_OBJ_FLAG_HIDDEN, up);   /* the avatar is the face: no Pixel Muse */
+#if CONFIG_MUSE_BOARD_M5STACK_CARDPUTER_ADV
+    lv_obj_add_flag(s_canvas, LV_OBJ_FLAG_HIDDEN);
+#else
+    lv_obj_set_flag(s_canvas, LV_OBJ_FLAG_HIDDEN, up);
+#endif
 }
 
 static float s_level;
@@ -1189,6 +1199,11 @@ static void muse_dec_close(lv_image_decoder_t *dec, lv_image_decoder_dsc_t *dsc)
 
 static void muse_image_init(void)
 {
+#if CONFIG_MUSE_BOARD_M5STACK_CARDPUTER_ADV
+    /* Jolly uses flash-backed images. Keep the strip buffers and redraw
+     * tables out of internal RAM so the voice uploader has room. */
+    return;
+#endif
     s_muse_src.header.magic = LV_IMAGE_HEADER_MAGIC;
     s_muse_src.header.cf = STRIP_FORMAT;
     s_muse_src.header.w = s_canvas_px;
@@ -2769,6 +2784,53 @@ static lv_obj_t *s_listen_icon;   /* status line: "Hey Muse" listening is on */
 static int s_shown_listen = -1;   /* 0 hidden, 1 on but paused, 2 listening */
 #endif
 
+#if CONFIG_MUSE_BOARD_M5STACK_CARDPUTER_ADV
+static void cardputer_home(lv_obj_t *face, lv_obj_t *status)
+{
+    lv_obj_align(status, LV_ALIGN_TOP_LEFT, 12, 10);
+
+    lv_obj_t *title = make_label(face, &lv_font_montserrat_28, 0xfff1e4);
+    lv_label_set_text(title, "Muse");
+    lv_obj_align(title, LV_ALIGN_TOP_LEFT, 12, 26);
+
+    s_cardputer_accent = lv_obj_create(face);
+    lv_obj_remove_style_all(s_cardputer_accent);
+    lv_obj_remove_flag(s_cardputer_accent, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(s_cardputer_accent, 3, 13);
+    lv_obj_set_style_radius(s_cardputer_accent, 2, 0);
+    lv_obj_set_style_bg_opa(s_cardputer_accent, LV_OPA_COVER, 0);
+    lv_obj_align(s_cardputer_accent, LV_ALIGN_TOP_LEFT, 12, 61);
+
+    lv_obj_set_width(s_state_lbl, 99);
+    lv_obj_set_style_text_align(s_state_lbl, LV_TEXT_ALIGN_LEFT, 0);
+    lv_label_set_long_mode(s_state_lbl, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_align(s_state_lbl, LV_ALIGN_TOP_LEFT, 20, 62);
+    lv_obj_remove_flag(s_state_lbl, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_align(s_name_lbl, LV_ALIGN_TOP_LEFT, 12, 81);
+    lv_obj_remove_flag(s_name_lbl, LV_OBJ_FLAG_HIDDEN);
+
+    lv_obj_t *footer = lv_obj_create(face);
+    lv_obj_remove_style_all(footer);
+    lv_obj_remove_flag(footer, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(footer, 240, 23);
+    lv_obj_set_style_bg_color(footer, lv_color_hex(0x0c1225), 0);
+    lv_obj_set_style_bg_opa(footer, LV_OPA_90, 0);
+    lv_obj_align(footer, LV_ALIGN_BOTTOM_MID, 0, 0);
+
+    lv_obj_t *menu = make_label(footer, &lv_font_montserrat_12, 0xd0bbff);
+    lv_label_set_text(menu, "Esc  Menu");
+    lv_obj_align(menu, LV_ALIGN_LEFT_MID, 12, 0);
+
+    lv_obj_t *talk = make_label(footer, &lv_font_montserrat_12, 0x8df6e3);
+    lv_label_set_text(talk, "Hold Space / GO");
+    lv_obj_align(talk, LV_ALIGN_RIGHT_MID, -12, 0);
+
+    lv_obj_add_flag(s_aux_icon, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_align(s_mic_icon, LV_ALIGN_TOP_RIGHT, -10, 9);
+    lv_obj_add_flag(s_mic_icon, LV_OBJ_FLAG_HIDDEN);
+}
+#endif
+
 static void build_screen(void)
 {
 #if CONFIG_MUSE_LATIN_FONT
@@ -2889,6 +2951,33 @@ static void build_screen(void)
     s_big_y = -25;
 #endif
 
+#if CONFIG_MUSE_BOARD_M5STACK_CARDPUTER_ADV
+    s_jolly_portrait = lv_image_create(face);
+    lv_image_set_src(s_jolly_portrait, &cardputer_portrait);
+    lv_obj_set_size(s_jolly_portrait, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_align(s_jolly_portrait, LV_ALIGN_TOP_LEFT);
+    lv_obj_remove_flag(s_jolly_portrait, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_pos(s_jolly_portrait, -JOLLY_PORTRAIT_MARGIN, -JOLLY_PORTRAIT_MARGIN);
+
+    s_jolly_eyes = lv_image_create(s_jolly_portrait);
+    lv_image_set_src(s_jolly_eyes, &jolly_eyes_half);
+    lv_obj_set_size(s_jolly_eyes, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_align(s_jolly_eyes, LV_ALIGN_TOP_LEFT);
+    lv_obj_set_pos(s_jolly_eyes, JOLLY_EYES_X + JOLLY_PORTRAIT_MARGIN,
+                   JOLLY_EYES_Y + JOLLY_PORTRAIT_MARGIN);
+    lv_obj_remove_flag(s_jolly_eyes, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_flag(s_jolly_eyes, LV_OBJ_FLAG_HIDDEN);
+
+    s_jolly_smile = lv_image_create(s_jolly_portrait);
+    lv_image_set_src(s_jolly_smile, &jolly_smile_open);
+    lv_obj_set_size(s_jolly_smile, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_align(s_jolly_smile, LV_ALIGN_TOP_LEFT);
+    lv_obj_set_pos(s_jolly_smile, JOLLY_SMILE_X + JOLLY_PORTRAIT_MARGIN,
+                   JOLLY_SMILE_Y + JOLLY_PORTRAIT_MARGIN);
+    lv_obj_remove_flag(s_jolly_smile, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_flag(s_jolly_smile, LV_OBJ_FLAG_HIDDEN);
+#endif
+
     /* The avatar face's picture: under everything on the face,
      * hidden until there is one. Not clickable: taps and swipes reach the
      * face as on the plain one. */
@@ -2900,9 +2989,14 @@ static void build_screen(void)
     /* The character. */
     muse_image_init();
     s_canvas = lv_image_create(face);
+#if !CONFIG_MUSE_BOARD_M5STACK_CARDPUTER_ADV
     lv_image_set_src(s_canvas, &s_muse_src);
+#endif
     lv_obj_align(s_canvas, LV_ALIGN_CENTER, 0, s_big_y);
     s_muse_y = s_big_y;
+#if CONFIG_MUSE_BOARD_M5STACK_CARDPUTER_ADV
+    lv_obj_add_flag(s_canvas, LV_OBJ_FLAG_HIDDEN);
+#endif
     lv_obj_add_flag(s_canvas, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(s_canvas, on_canvas_clicked, LV_EVENT_CLICKED, NULL);
 #if CONFIG_MUSE_TAP_TO_INTERRUPT
@@ -2982,9 +3076,14 @@ static void build_screen(void)
         lv_obj_add_flag(s_name_lbl, LV_OBJ_FLAG_HIDDEN);
         muse_home_build(face, &s_hg);
     }
+#if CONFIG_MUSE_BOARD_M5STACK_CARDPUTER_ADV
+    cardputer_home(face, status);
+    muse_state_show_presence(true);
+#else
     /* Muse's status shows only in the state label (update_status): a face
      * without it doesn't wake for an approval. */
     muse_state_show_presence(!s_home && !(s_small && !s_tall && s_h < 200));
+#endif
 #if CONFIG_MUSE_GADGET_BLE_LIVE_CALL
     /* A live call shows in the name's place (the name's gone once a client is
      * connected); on the home, over its state line. */
@@ -3010,7 +3109,13 @@ static void build_screen(void)
         lv_obj_set_style_bg_opa(s_caption_lbl, LV_OPA_70, 0);
         lv_label_set_long_mode(s_caption_lbl, LV_LABEL_LONG_MODE_DOTS);
         /* Touch screens need the caption above the navigation dots too. */
+#if CONFIG_MUSE_BOARD_M5STACK_CARDPUTER_ADV
+        lv_obj_set_style_bg_color(s_caption_lbl, lv_color_hex(0x101731), 0);
+        lv_obj_set_style_bg_opa(s_caption_lbl, LV_OPA_90, 0);
+        lv_obj_align(s_caption_lbl, LV_ALIGN_BOTTOM_MID, 0, -23);
+#else
         lv_obj_align(s_caption_lbl, LV_ALIGN_BOTTOM_MID, 0, SMALL_BAND_Y);
+#endif
 #if CONFIG_MUSE_CJK_FONT
         /* CJK doesn't fit unscii-8's cell, so a reply with CJK in it fills the
          * band in the 16 px caption font instead: one line at a time, or two
@@ -4576,6 +4681,7 @@ static void update_status(muse_mode_t mode, float now)
         /* The state in the UI font (Montserrat 20), the compact layout in its 8 px cell. */
         const lv_font_t *font = muse_lang_label_font(shown, s_small ? &lv_font_unscii_8 : &lv_font_montserrat_20);
         lv_obj_set_style_text_font(s_state_lbl, font, 0);
+#if !CONFIG_MUSE_BOARD_M5STACK_CARDPUTER_ADV
         static bool s_label_cut;   /* sized for a server label: one line, cut with dots */
         if ((server_text || s_label_cut) && !muse_board->rim_controls) {
             /* The server's label can be long: one line inside the ring (the
@@ -4597,6 +4703,7 @@ static void update_status(muse_mode_t mode, float now)
             lv_obj_set_style_text_align(s_state_lbl, LV_TEXT_ALIGN_CENTER, 0);
             s_label_cut = server_text;
         }
+#endif
         if (s_small) {
             /* The compact cell's 1 px letter gap, unless it would make the
              * label wider than the screen ("Can't reach Muse" on 135 px). */
@@ -4610,6 +4717,9 @@ static void update_status(muse_mode_t mode, float now)
     }
     if ((int)mode != s_shown_state || accent != s_shown_status_accent) {
         muse_theme_set_style_text_color(s_state_lbl, lv_color_hex(accent), 0);
+#if CONFIG_MUSE_BOARD_M5STACK_CARDPUTER_ADV
+        lv_obj_set_style_bg_color(s_cardputer_accent, lv_color_hex(accent), 0);
+#endif
         if (s_ring) {
             muse_theme_set_style_arc_color(s_ring, lv_color_hex(accent), LV_PART_INDICATOR);
         } else if (s_bar) {
@@ -5075,6 +5185,49 @@ static void volume_watch(void)
     }
 }
 
+#if CONFIG_MUSE_BOARD_M5STACK_CARDPUTER_ADV
+static void cardputer_jolly_frame(muse_mode_t mode, float mode_t)
+{
+    static uint32_t blink_at, previous_blink;
+    static int previous_x, previous_y;
+    static bool smile_open;
+    uint32_t now = lv_tick_get();
+    if (blink_at == 0) blink_at = now + 1800;
+    int32_t age = (int32_t)(now - blink_at);
+    uint32_t eyelids = age < 0 ? 0 : age < 45 ? 1 : age < 130 ? 2 : age < 180 ? 1 : 0;
+    if (age >= 180) blink_at = now + 2250 + (now % 2150);
+    if (eyelids != previous_blink) {
+        if (eyelids) {
+            lv_image_set_src(s_jolly_eyes, eyelids == 2 ? &jolly_eyes_closed : &jolly_eyes_half);
+        }
+        lv_obj_set_flag(s_jolly_eyes, LV_OBJ_FLAG_HIDDEN, eyelids == 0);
+        previous_blink = eyelids;
+    }
+
+    int x, y;
+    cardputer_adv_tilt(&x, &y);
+    if (mode == MUSE_MODE_LISTENING) {
+        // Lean into the microphone, then breathe with its level.
+        y -= 1 + (int)(2.0f * fminf(s_level, 1.0f));
+    } else if (mode == MUSE_MODE_THINKING) {
+        x += (int)roundf(sinf(mode_t * 3.0f));
+    }
+    y = LV_CLAMP(-JOLLY_PORTRAIT_MARGIN, y, JOLLY_PORTRAIT_MARGIN);
+    if (x != previous_x || y != previous_y) {
+        lv_obj_set_pos(s_jolly_portrait, x - JOLLY_PORTRAIT_MARGIN, y - JOLLY_PORTRAIT_MARGIN);
+        previous_x = x;
+        previous_y = y;
+    }
+
+    bool open = mode == MUSE_MODE_SPEAKING && !muse_voice_reply_waiting() &&
+                ((now / 140u) % 3u != 0);
+    if (open != smile_open) {
+        lv_obj_set_flag(s_jolly_smile, LV_OBJ_FLAG_HIDDEN, !open);
+        smile_open = open;
+    }
+}
+#endif
+
 static void frame_tick_body(void)
 {
 #if CONFIG_MUSE_TAP_TO_INTERRUPT
@@ -5200,7 +5353,12 @@ static void frame_tick_body(void)
         ((mode == MUSE_MODE_LISTENING) != (muse_voice_call_view() == MUSE_VOICE_VIEW_LISTENING))) level = 0;
     s_level += (level - s_level) * (level > s_level ? 0.6f : 0.2f);
 
-    if (face_bg_up()) {
+    bool portrait_up = face_bg_up();
+#if CONFIG_MUSE_BOARD_M5STACK_CARDPUTER_ADV
+    cardputer_jolly_frame(mode, mode_t);
+    portrait_up = true;
+#endif
+    if (portrait_up) {
         /* The avatar face: no Pixel Muse to draw, so the turn shows
          * on the turn dot (s_avatar_up stays false). */
         update_status(mode, now);

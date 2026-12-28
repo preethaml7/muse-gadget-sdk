@@ -252,7 +252,7 @@ static char s_noise_host[256] = NOISE_DEFAULT_HOST;
 // the AI Passport every inbound message seen in a day of use (124) came in one
 // frame, so 4 KB is enough there and gives 13 KB back to the session. A split
 // message over 4 KB ends the session, which reconnects.
-#if INBOUND_IN_PLACE && CONFIG_MUSE_BOARD_AI_PASSPORT
+#if INBOUND_IN_PLACE && (CONFIG_MUSE_BOARD_AI_PASSPORT || CONFIG_MUSE_BOARD_M5STACK_CARDPUTER_ADV)
 #define SR_SCRATCH (4 * 1024)
 #else
 #define SR_SCRATCH SVC_FRAME_SCRATCH
@@ -311,7 +311,8 @@ static TaskHandle_t s_task = nullptr;
 static muse_task_slot_t s_task_slot;   // muse_stack.h: the session task, started again on each connect
 
 #define NOISE_CTRL_STACK 12288
-#if CONFIG_MUSE_ENABLED && CONFIG_SPIRAM && !CONFIG_MUSE_STACKS_IN_PSRAM
+#if CONFIG_MUSE_ENABLED && ((CONFIG_SPIRAM && !CONFIG_MUSE_STACKS_IN_PSRAM) || \
+                           CONFIG_MUSE_BOARD_M5STACK_CARDPUTER_ADV)
 // Muse's display and audio leave internal RAM fragmented by the time a session
 // starts, often without a 12 KB block for this stack. Hold one from boot and
 // hand it over just before the task is created. The idle task frees a
@@ -746,6 +747,7 @@ static ssize_t ws_recv_frame_nonblock(esp_tls_t *tls, uint8_t *buf, size_t cap) 
         return -2; // no data available
     }
     if (n <= 0) {
+        if (n < 0) ESP_LOGW(TAG, "WS TLS header read: %d", (int)n);
         return n == 0 ? 0 : -1;
     }
 
@@ -819,7 +821,10 @@ static ssize_t ws_recv_frame_nonblock(esp_tls_t *tls, uint8_t *buf, size_t cap) 
         if (r > 0) have += static_cast<size_t>(r);
         else if (r == 0) return 0;
         else if (r == ESP_TLS_ERR_SSL_WANT_READ || r == ESP_TLS_ERR_SSL_WANT_WRITE) io_retry_wait();
-        else return -1;
+        else {
+            ESP_LOGW(TAG, "WS TLS payload read: %d", (int)r);
+            return -1;
+        }
     }
 
     if (masked) {
@@ -1869,8 +1874,10 @@ static bool req_pump_tx(esp_tls_t *tls, Session &session,
     if (tx_needs_dma_reserve<Session>::value
         && (!noise_tx_has_dma_headroom_reclaiming(queued > 0 ? (size_t)queued : 0)
             || !noise_tx_has_contiguous_dma_headroom())) return true;
+#if CONFIG_MBEDTLS_DYNAMIC_BUFFER
     if (tx_needs_dma_reserve<Session>::value && REQ_LOW_RAM
         && heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) < REQ_TLS_BLOCK) return true;
+#endif
     req_op op;
     if (!req_take(&op)) return true;
     *did = true;
@@ -3689,6 +3696,9 @@ static session_result_t run_session(stack_monitor_t *stack) {
     }
     esp_tls_cfg_t cfg = {};
     cfg.crt_bundle_attach = esp_crt_bundle_attach;   // a fallback full handshake verifies as always
+#if CONFIG_MUSE_BOARD_M5STACK_CARDPUTER_ADV && CONFIG_MBEDTLS_DYNAMIC_BUFFER
+    cfg.esp_tls_dyn_buf_strategy = ESP_TLS_DYN_BUF_RX_STATIC;
+#endif
     cfg.timeout_ms = 15000;
 #if CONFIG_ESP_TLS_CLIENT_SESSION_TICKETS
     tls_resume_offer(&s_tls_resume, tls_host, &cfg);
@@ -5663,6 +5673,24 @@ extern "C" bool noise_ctrl_reconnect(const char *network_ssid) {
     return ok;
 }
 
+#if CONFIG_MUSE_BOARD_M5STACK_CARDPUTER_ADV
+static std::atomic<bool> s_tts_paused{false};
+
+extern "C" bool cardputer_tts_pause_muse(void) {
+    if (!noise_ctrl_is_connected() || s_tts_paused.exchange(true)) return false;
+    noise_ctrl_disconnect();
+    return true;
+}
+
+extern "C" void cardputer_tts_resume_muse(void) {
+    char ssid[sizeof(s_wifi_ssid)];
+    copy_wifi_ssid(ssid, sizeof(ssid));
+    bool resumed = s_task || noise_ctrl_reconnect(ssid);
+    s_tts_paused.store(false);
+    if (!resumed) ESP_LOGW(TAG, "Could not resume Muse after speech");
+}
+#endif
+
 // forget: the VM and token go too, so noise_ctrl_reconnect() has nothing to start.
 static void end_session(bool forget) {
     if (!s_connect_mutex) return;
@@ -5709,6 +5737,9 @@ extern "C" uint32_t noise_ctrl_session_live(void) {
 }
 
 extern "C" bool noise_ctrl_is_running(void) {
+#if CONFIG_MUSE_BOARD_M5STACK_CARDPUTER_ADV
+    if (s_tts_paused.load()) return true;
+#endif
     return s_task != nullptr || s_start_deferred.load();   // a start held for a setup's BLE counts
 }
 
