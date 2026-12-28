@@ -99,7 +99,14 @@ __attribute__((constructor)) static void reserve_dma_pool(void) {
 }
 #endif
 
+#if CONFIG_MUSE_BOARD_M5STACK_CARDPUTER_ADV && !CONFIG_MUSE_VOICE_SESSION
+#include "cardputer_cloud_tts.h"
+#endif
+
 void app_main(void) {
+#if CONFIG_MUSE_BOARD_M5STACK_CARDPUTER_ADV && !CONFIG_MUSE_VOICE_SESSION
+    cardputer_tls_memory_init();
+#endif
 #if CONFIG_HOMEHUB_LED_BACKEND_STICKY_SSD1677 || CONFIG_MUSE_BOARD_RETERMINAL_STICKY
     sticky_power_hold();
 #endif

@@ -442,6 +442,14 @@ idf_component_register(
     PRIV_REQUIRES ${muse_priv_requires}
 )
 
+if(CONFIG_MUSE_BOARD_M5STACK_CARDPUTER_ADV AND NOT CONFIG_MUSE_VOICE_SESSION)
+    set(moonshine "${CMAKE_CURRENT_LIST_DIR}/third_party/moonshine")
+    add_subdirectory("${moonshine}/g2p" moonshine_g2p)
+    add_subdirectory("${moonshine}/klatt-tts" moonshine_tts)
+    target_sources(${COMPONENT_LIB} PRIVATE cardputer_reply_tts.cpp cardputer_cloud_tts.c)
+    target_link_libraries(${COMPONENT_LIB} PRIVATE tts)
+endif()
+
 if(CONFIG_MUSE_BOARD_WXM_WG1200)
     target_link_options(${COMPONENT_LIB} INTERFACE
         "-Wl,--wrap=nvs_flash_init"

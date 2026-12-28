@@ -1530,7 +1530,16 @@ static bool chat_reply(bool *delivered, const char *opening, bool note)
                 ESP_LOGI(TAG, "reply audio after %.2fs", (esp_timer_get_time() - t0) / 1e6);
             }
             muse_state_set_level(muse_audio_level(buf, n));
+#if CONFIG_MUSE_BOARD_M5STACK_CARDPUTER_ADV
+            esp_err_t write_status = muse_audio_write(buf, n);
+            if (write_status != ESP_OK) {
+                ESP_LOGW(TAG, "reply speaker write failed: %s", esp_err_to_name(write_status));
+                muse_chat_turn_cancel();
+                break;
+            }
+#else
             muse_audio_write(buf, n);
+#endif
             last_audio_us = esp_timer_get_time();
             played += n;
         } else if (done) {
@@ -4028,8 +4037,20 @@ esp_err_t muse_voice_start(QueueHandle_t queue)
     }
     /* Stack in PSRAM if there is any (this task never writes flash) to spare internal RAM for Wi-Fi/BLE;
      * a musegadgets BLE build with Opus adds its encoder's (mg_voice.h). */
-    if (xTaskCreatePinnedToCoreWithCaps(voice_task, "muse_voice", 6144 + MG_VOICE_ENCODER_STACK, NULL, 6, &s_voice_task,
-                                        MUSE_AUDIO_CORE, MUSE_BIG_CAPS) != pdPASS) {
+#if CONFIG_MUSE_BOARD_M5STACK_CARDPUTER_ADV
+    /* Wi-Fi and the display can fragment internal RAM before audio startup.
+     * The voice task lives for the whole boot, so give it a fixed stack. */
+    enum { voice_stack_bytes = 6144 + MG_VOICE_ENCODER_STACK };
+    static _Alignas(portBYTE_ALIGNMENT) StackType_t voice_stack[voice_stack_bytes / sizeof(StackType_t)];
+    static StaticTask_t voice_task_state;
+    s_voice_task = xTaskCreateStaticPinnedToCore(voice_task, "muse_voice", voice_stack_bytes, NULL, 6,
+                                               voice_stack, &voice_task_state, MUSE_AUDIO_CORE);
+    bool voice_started = s_voice_task != NULL;
+#else
+    bool voice_started = xTaskCreatePinnedToCoreWithCaps(voice_task, "muse_voice", 6144 + MG_VOICE_ENCODER_STACK,
+                                                       NULL, 6, &s_voice_task, MUSE_AUDIO_CORE, MUSE_BIG_CAPS) == pdPASS;
+#endif
+    if (!voice_started) {
         /* Without the task nothing would ever rest the codecs, which
          * muse_audio_init() left open: on the Watcher that's ~33 mA. */
         muse_audio_power(false);

@@ -50,6 +50,11 @@
 static const char *TAG = "muse_chat_link";
 
 #define MIC_RATE 16000
+#if CONFIG_MUSE_BOARD_M5STACK_CARDPUTER_ADV
+#include "cardputer_reply_tts.h"
+#include "muse_settings.h"
+#endif
+
 #define STAGE_BYTES 1536                /* PCM per body chunk: 2 KB of base64, 48 ms */
 #define CHUNK_BYTES (STAGE_BYTES / 3 * 4)
 #define ACK_MAX 2048
@@ -1061,6 +1066,9 @@ static void emit(muse_chat_ev_t type, const char *text)
 
 static void end_turn(void)
 {
+#if CONFIG_MUSE_BOARD_M5STACK_CARDPUTER_ADV
+    cardputer_reply_tts_reset();
+#endif
     drop(RX_NOTE);
     drop(RX_SUB);
     free(s_turn.stage);
@@ -1405,6 +1413,11 @@ static void pump(void)
     if (s_turn.replied) {
         if (scroll(now) && now - s_turn.t_reply > SETTLE_US) {
             end_turn();
+#if CONFIG_MUSE_BOARD_M5STACK_CARDPUTER_ADV
+            if (muse_settings_speaker_on() && muse_settings_volume() > 0) {
+                cardputer_reply_tts_begin(s_turn.text);
+            }
+#endif
             emit(MUSE_CHAT_EV_DONE, NULL);
         }
     } else if (now - s_turn.t_end > REPLY_TIMEOUT_US) {
@@ -1616,8 +1629,13 @@ float muse_turn_progress(size_t played, int *message)
 
 size_t muse_chat_turn_read(int16_t *pcm, size_t frames, int wait_ms)
 {
+#if CONFIG_MUSE_BOARD_M5STACK_CARDPUTER_ADV
+    size_t spoken = cardputer_reply_tts_read(pcm, frames);
+    if (spoken) return spoken;
+#else
     (void)pcm;
     (void)frames;
+#endif
     if (wait_ms > 0) {
         vTaskDelay(pdMS_TO_TICKS(wait_ms) ? pdMS_TO_TICKS(wait_ms) : 1);
     }

@@ -1221,7 +1221,7 @@ endif
             classified contact state for calibrating an assembled board.
 
     # Always defined for component-manager rules, even when the registry bool
-    # is omitted from sdkconfig. The StopWatch family and ESP-VoCat use this driver.
+    # is omitted from sdkconfig. Also used for the Cardputer ADV portrait.
     config MUSE_BMI270_DRIVER
         string
         default "y" if MUSE_BOARD_M5STACK_STOPWATCH_FAMILY && CAPABILITIES_REGISTRY
