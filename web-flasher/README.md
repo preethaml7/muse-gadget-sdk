@@ -291,3 +291,21 @@ The updater rules (`flasher-core.js`, `version-read.js`,
 `token-memory.js`, and the page itself in a headless Chrome for Testing) are
 in `esp32/tests/test_web_flasher.py`; from `esp32/`:
 `python3 -m unittest -v tests.test_web_flasher`.
+
+## Cardputer ADV fork deployment
+
+The [Cardputer ADV web flasher](https://preethaml7.github.io/muse-gadget-sdk/)
+uses the hardware-tested firmware ZIP from the fork's release. The fork serves a
+single-board site from the root of its `gh-pages` branch.
+
+After verifying the downloaded ZIP against its release checksum, generate the
+site from the repository root with Python 3.10 or later.
+
+```sh
+python3 web-flasher/build_cardputer_site.py PATH_TO_RELEASE_ZIP NEW_SITE_DIRECTORY
+```
+
+Publish the generated files to the root of `gh-pages`. The script verifies each
+flash part against the ZIP's checksums and uses the shared ESP Web Tools
+manifest generator. Flash images stay separate by offset so an update without
+an erase preserves the Muse token, pairing, and Wi-Fi settings.
